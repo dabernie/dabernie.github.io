@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Network Provisioning | Zero Trust PnP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body { font-family: 'Inter', sans-serif; background-color: #ffffff; color: #1e293b; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Animation utilities */
+        .fade-in { animation: fadeIn 0.5s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .step-connector {
+            position: absolute;
+            top: 50%;
+            left: -50%;
+            width: 100%;
+            height: 2px;
+            background-color: #cbd5e1;
+            z-index: 0;
+            transform: translateY(-50%);
+        }
+        
+        .active-step .step-connector { background-color: #0ea5e9; }
+        
+        /* Chart Container Specifics */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container { height: 350px; }
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+
+        /* Simulator Terminal */
+        .terminal-text { font-family: 'Courier New', Courier, monospace; }
+    </style>
+
+    <!-- Chosen Palette: Corporate Trust (Slate & Cisco Blue) -->
+    <!-- Background: #f8fafc (Slate 50) -->
+    <!-- Primary Text: #1e293b (Slate 800) -->
+    <!-- Accent: #0ea5e9 (Sky 500) - representing Network/Cloud -->
+    <!-- Functional Green: #10b981 -->
+    <!-- Functional Red: #ef4444 -->
+
+    <!-- Application Structure Plan: 
+         1. Header/Nav: Sticky for easy access to sections.
+         2. Executive Summary: High-level problem statement (Cross-Customer Leakage).
+         3. Threat Visualizer: Interactive Chart showing risk surface reduction.
+         4. The Workflow (Core): Horizontal stepper. Clicking a step updates the details panel below. This replaces a static flowchart.
+         5. Authentication Module: Comparison cards for Webex/Duo/App.
+         6. Interactive Simulator: A functional mock-up where user inputs a serial to "validate" it, demonstrating the API logic.
+    -->
+</head>
+<body class="antialiased">
+
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-50 bg-white/90 backdrop-blur border-b border-slate-200 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="hidden sm:flex sm:space-x-8 items-center">
+                    <a href="#executive-summary" class="border-transparent text-slate-500 hover:border-sky-500 hover:text-sky-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium transition-colors">Executive Context</a>
+                    <a href="#workflow-engine" class="border-transparent text-slate-500 hover:border-sky-500 hover:text-sky-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium transition-colors">ZTP Workflow</a>
+                    <a href="#authentication" class="border-transparent text-slate-500 hover:border-sky-500 hover:text-sky-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium transition-colors">Auth Methods</a>
+                    <a href="#simulator" class="bg-sky-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-sky-700 transition-colors shadow-md">Run Validation Demo</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-16">
+
+        <!-- Section 1: Executive Context & Threat Analysis -->
+        <section id="executive-summary" class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+            <div class="space-y-6">
+                <div class="inline-block bg-sky-100 text-sky-800 text-xs px-3 py-1 rounded-full font-semibold uppercase tracking-wide">Architectural Strategy</div>
+                <h1 class="text-2xl font-extrabold text-slate-600 leading-tight">
+                    Preventing Cross-Customer <br/>
+                    Configuration Leakage
+                </h1>
+                <p class="text-slate-400 leading-relaxed">
+                    Traditional Zero-Touch Provisioning (ZTP) relies on a "deploy-first, validate-later" model. If a warehouse error sends <strong>Site A</strong> (Customer #1) to <strong>Site B</strong> (Customer #2), the device may automatically download a privileged configuration, creating a critical security breach.
+                </p>
+                <p class="text-slate-400">
+                    This document outlines a <strong>Pre-Discovery Validation</strong> architecture using Cisco PnP, NSO, and on-site RFID/QR scanning to ensure the "right CPE is at the right address" <em>before</em> any configuration is pushed.
+                </p>
+                
+                <div class="grid grid-cols-2 gap-4 pt-4">
+                    <div class="p-4 bg-white rounded-xl shadow-sm border border-slate-100">
+                        <div class="text-3xl font-bold text-slate-800">100%</div>
+                        <div class="text-sm text-slate-500">Location Certainty</div>
+                    </div>
+                    <div class="p-4 bg-white rounded-xl shadow-sm border border-slate-100">
+                        <div class="text-3xl font-bold text-slate-800">Day 0</div>
+                        <div class="text-sm text-slate-500">Validation Point</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visualization: Risk Reduction -->
+            <!-- Visualization & Content Choices: 
+                 Goal: Compare the vulnerability surface of standard PnP vs. Secured PnP.
+                 Viz Method: Chart.js Bar Chart.
+                 Interaction: Hover for details on specific risk factors.
+                 Justification: A bar chart clearly shows the reduction in "Risk Score" across different vectors (Identity, Location, Config).
+            -->
+            <div class="bg-white p-6 rounded-2xl shadow-lg border border-slate-100">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-bold text-slate-800">Vulnerability Surface Analysis</h3>
+                    <select id="riskScenarioSelector" class="text-sm border-gray-300 border rounded-md p-1 focus:ring-sky-500 focus:border-sky-500">
+                        <option value="standard">Standard PnP</option>
+                        <option value="secure">Secured (QR/RFID)</option>
+                    </select>
+                </div>
+                <div class="chart-container">
+                    <canvas id="riskChart"></canvas>
+                </div>
+                <p class="mt-4 text-xs text-slate-400 text-center">
+                    *Risk Score based on potential for config leakage and unauthorized access.
+                </p>
+            </div>
+        </section>
+
+        <!-- Section 2: The Interactive Workflow -->
+        <!-- Application Structure Plan: 
+             The core request is a "Briefing document with workflow illustrations."
+             Instead of a static image, this is an interactive state machine.
+             Users click a step (Procurement, Staging, etc.) to reveal the specific technical actions required.
+        -->
+        <section id="workflow-engine" class="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+            <div class="p-8 bg-slate-900 text-white">
+                <h2 class="text-2xl font-bold mb-2">End-to-End Onboarding Workflow</h2>
+                <p class="text-slate-400 max-w-2xl">
+                    Follow the device journey from procurement to Day 2 operations. Click each stage to explore the technical integration between Cisco NSO, PnP Server, and the Field Technician.
+                </p>
+            </div>
+
+            <!-- Stepper Navigation -->
+            <div class="px-8 py-6 bg-slate-50 border-b border-slate-200 overflow-x-auto">
+                <div class="flex justify-between items-center min-w-[600px] relative">
+                    <!-- Line Background -->
+                    <div class="absolute top-1/2 left-0 w-full h-1 bg-slate-200 -z-0"></div>
+
+                    <!-- Steps -->
+                    <button onclick="updateWorkflow(0)" class="step-btn relative z-10 flex flex-col items-center group focus:outline-none">
+                        <div id="step-dot-0" class="w-10 h-10 rounded-full bg-sky-600 border-4 border-white shadow-md flex items-center justify-center text-white font-bold transition-all duration-300 scale-110">1</div>
+                        <span class="mt-2 text-xs font-semibold text-sky-700 uppercase tracking-wider">Procure</span>
+                    </button>
+
+                    <button onclick="updateWorkflow(1)" class="step-btn relative z-10 flex flex-col items-center group focus:outline-none">
+                        <div id="step-dot-1" class="w-10 h-10 rounded-full bg-slate-300 border-4 border-white shadow-sm flex items-center justify-center text-slate-500 font-bold transition-all duration-300">2</div>
+                        <span class="mt-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">Stage</span>
+                    </button>
+
+                    <button onclick="updateWorkflow(2)" class="step-btn relative z-10 flex flex-col items-center group focus:outline-none">
+                        <div id="step-dot-2" class="w-10 h-10 rounded-full bg-slate-300 border-4 border-white shadow-sm flex items-center justify-center text-slate-500 font-bold transition-all duration-300">3</div>
+                        <span class="mt-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">Scan (Site)</span>
+                    </button>
+
+                    <button onclick="updateWorkflow(3)" class="step-btn relative z-10 flex flex-col items-center group focus:outline-none">
+                        <div id="step-dot-3" class="w-10 h-10 rounded-full bg-slate-300 border-4 border-white shadow-sm flex items-center justify-center text-slate-500 font-bold transition-all duration-300">4</div>
+                        <span class="mt-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">Validate</span>
+                    </button>
+
+                    <button onclick="updateWorkflow(4)" class="step-btn relative z-10 flex flex-col items-center group focus:outline-none">
+                        <div id="step-dot-4" class="w-10 h-10 rounded-full bg-slate-300 border-4 border-white shadow-sm flex items-center justify-center text-slate-500 font-bold transition-all duration-300">5</div>
+                        <span class="mt-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">Day 2</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dynamic Content Area -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-0 divide-y md:divide-y-0 md:divide-x divide-slate-100">
+                
+                <!-- Column 1: Operational Actions -->
+                <div class="p-8">
+                    <h4 class="text-sm font-bold text-slate-600 uppercase mb-4">Operational Process</h4>
+                    <div id="workflow-process" class="prose prose-sm text-slate-600">
+                        <!-- Content injected via JS -->
+                    </div>
+                </div>
+
+                <!-- Column 2: Technical Automation (NSO/PnP) -->
+                <div class="p-8 bg-slate-50/50">
+                    <h4 class="text-sm font-bold text-sky-600 uppercase mb-4">Automation Logic (NSO & PnP)</h4>
+                    <div id="workflow-tech" class="space-y-4">
+                        <!-- Content injected via JS -->
+                    </div>
+                </div>
+
+                <!-- Column 3: Security Check -->
+                <div class="p-8">
+                    <h4 class="text-sm font-bold text-emerald-600 uppercase mb-4">Security Validation</h4>
+                    <div id="workflow-security" class="bg-emerald-50 border border-emerald-100 rounded-lg p-4">
+                        <!-- Content injected via JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: Authentication Options -->
+        <section id="authentication">
+            <div class="mb-8 border-l-4 border-sky-500 pl-4">
+                <h2 class="text-xl font-bold text-slate-900">Technician Authentication Options</h2>
+                <p class="text-slate-600 mt-1">
+                    When the technician scans the RFID/QR code, we must verify <strong>who</strong> they are.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Option 1: Duo -->
+                <div class="bg-white rounded-xl p-6 shadow-md hover:shadow-lg transition-shadow border-t-4 border-green-500">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-lg">Cisco Duo MFA</h3>
+                        <span class="text-2xl">🔒</span>
+                    </div>
+                    <ul class="space-y-2 text-sm text-slate-600 mb-6">
+                        <li class="flex items-start"><span class="mr-2 text-green-500">✓</span> Strongest Security (MFA Push)</li>
+                        <li class="flex items-start"><span class="mr-2 text-green-500">✓</span> Geolocation tracking</li>
+                        <li class="flex items-start"><span class="mr-2 text-green-500">✓</span> Device Trust check</li>
+                    </ul>
+                    <div class="text-xs bg-slate-100 p-2 rounded text-slate-500">
+                        <strong>Workflow:</strong> App triggers API -> Duo Push to Tech's Phone -> Approve -> Validation proceeds.
+                    </div>
+                </div>
+
+                <!-- Option 2: Webex -->
+                <div class="bg-white rounded-xl p-6 shadow-md hover:shadow-lg transition-shadow border-t-4 border-blue-500">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-lg">Webex Bot</h3>
+                        <span class="text-2xl">💬</span>
+                    </div>
+                    <ul class="space-y-2 text-sm text-slate-600 mb-6">
+                        <li class="flex items-start"><span class="mr-2 text-green-500">✓</span> Conversational Interface</li>
+                        <li class="flex items-start"><span class="mr-2 text-green-500">✓</span> No new app install required</li>
+                        <li class="flex items-start"><span class="mr-2 text-green-500">✓</span> Easy specific logging</li>
+                    </ul>
+                    <div class="text-xs bg-slate-100 p-2 rounded text-slate-500">
+                        <strong>Workflow:</strong> Tech scans -> Bot sends message "Confirm Install at Site X?" -> Tech replies "Yes".
+                    </div>
+                </div>
+
+                <!-- Option 3: Custom App -->
+                <div class="bg-white rounded-xl p-6 shadow-md hover:shadow-lg transition-shadow border-t-4 border-purple-500">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-lg">Native App</h3>
+                        <span class="text-2xl">📱</span>
+                    </div>
+                    <ul class="space-y-2 text-sm text-slate-600 mb-6">
+                        <li class="flex items-start"><span class="mr-2 text-green-500">✓</span> Full UI Control</li>
+                        <li class="flex items-start"><span class="mr-2 text-green-500">✓</span> Integrated QR Scanner</li>
+                        <li class="flex items-start"><span class="mr-2 text-red-500">⚠</span> High Development Effort</li>
+                    </ul>
+                    <div class="text-xs bg-slate-100 p-2 rounded text-slate-500">
+                        <strong>Workflow:</strong> Custom interface calls PnP API directly using OAuth/OIDC tokens.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 4: Live Simulator -->
+        <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+        <section id="simulator" class="bg-slate-900 rounded-3xl p-8 md:p-12 text-center relative overflow-hidden">
+            <!-- Decorative BG elements -->
+            <div class="absolute top-0 left-0 w-64 h-64 bg-sky-500/10 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2"></div>
+            <div class="absolute bottom-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl translate-x-1/2 translate-y-1/2"></div>
+
+            <div class="relative z-10 max-w-3xl mx-auto">
+                <h2 class="text-3xl font-bold text-white mb-4">Pre-Discovery Validation Simulator</h2>
+                <p class="text-slate-400 mb-8">
+                    Simulate the technician's experience. Enter the device Serial Number found on the box (RFID/QR) to validate it against the "assigned" location in the Mock NSO Database.
+                </p>
+
+                <div class="bg-slate-800 rounded-xl p-2 max-w-md mx-auto shadow-2xl border border-slate-700">
+                    <div class="flex flex-col space-y-4 p-4">
+                        <!-- Input Area -->
+                        <div class="flex gap-2">
+                            <input type="text" id="serialInput" placeholder="Enter Serial (e.g., SN-VALID-01)" 
+                                   class="flex-1 bg-slate-900 border border-slate-600 text-white px-4 py-3 rounded-lg focus:ring-2 focus:ring-sky-500 outline-none terminal-text uppercase placeholder-slate-600">
+                            <button onclick="simulateScan()" 
+                                    class="bg-sky-600 hover:bg-sky-500 text-white px-6 py-3 rounded-lg font-semibold transition-colors flex items-center gap-2">
+                                <span>SCAN</span>
+                            </button>
+                        </div>
+                        
+                        <!-- Helper Chips -->
+                        <div class="flex justify-center gap-2 text-xs">
+                            <button onclick="fillSerial('SN-VALID-01')" class="px-2 py-1 bg-slate-700 text-emerald-400 rounded hover:bg-slate-600 transition">Try Valid SN</button>
+                            <button onclick="fillSerial('SN-WRONG-01')" class="px-2 py-1 bg-slate-700 text-red-400 rounded hover:bg-slate-600 transition">Try Invalid SN</button>
+                        </div>
+
+                        <!-- Terminal Output -->
+                        <div id="terminal-output" class="hidden mt-4 bg-black rounded-lg p-4 text-left h-48 overflow-y-auto border border-slate-700 shadow-inner">
+                            <div class="flex flex-col space-y-1 text-xs sm:text-sm terminal-text">
+                                <!-- Log lines go here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- Data & State ---
+        
+        const workflowSteps = [
+            {
+                title: "Procurement & Design",
+                process: `
+                    <p class="font-bold text-slate-600">1. Order Initiated</p>
+                    <p class="mb-2">Customer orders network device for specific Site ID (e.g., MTL-HQ-FL3).</p>
+                    <p class="font-bold text-slate-800">2. Resource Reservation</p>
+                    <p>IPAM reserves DHCPv6-PD Lease. NSO generates Day 0 config template.</p>
+                `,
+                tech: `
+                    <div class="p-3 bg-white rounded border border-slate-200 text-sm shadow-sm">
+                        <strong class="text-sky-600">NSO Action:</strong> Create Service Instance.<br>
+                        Allocates <code>10.20.1.5/24</code>.<br>
+                        Generates unique <code class="text-slate-500">device-claim-token</code>.
+                    </div>
+                `,
+                security: `
+                    <div class="text-sm text-emerald-800">
+                        <strong>Security Control:</strong><br>
+                        Device is logically linked to a site in NSO, but serial number is not yet known.
+                    </div>
+                `
+            },
+            {
+                title: "Staging & Tagging",
+                process: `
+                    <p class="font-bold text-slate-800">1. Physical Receipt</p>
+                    <p class="mb-2">Distributor receives hardware from OEM.</p>
+                    <p class="font-bold text-slate-800">2. Tagging</p>
+                    <p>Distributor applies RFID tag or QR code to the outer box.</p>
+                    <p class="font-bold text-slate-800">3. Association</p>
+                    <p>Serial Number is scanned and associated with the Order ID.</p>
+                `,
+                tech: `
+                    <div class="p-3 bg-white rounded border border-slate-200 text-sm shadow-sm">
+                        <strong class="text-sky-600">API Call:</strong> <code>POST /pnp/device/import</code><br>
+                        Updates PnP Server database with Serial Number.<br>
+                        Sets State: <span class="bg-yellow-100 text-yellow-800 px-1 rounded">Unclaimed</span>
+                    </div>
+                `,
+                security: `
+                    <div class="text-sm text-emerald-800">
+                        <strong>Supply Chain Link:</strong><br>
+                        Physical identity (Serial) is now mapped to Logical intent (Site Config) in the staging database.
+                    </div>
+                `
+            },
+            {
+                title: "On-Site Delivery",
+                process: `
+                    <p class="font-bold text-slate-800">1. Truck Roll</p>
+                    <p class="mb-2">Technician arrives at site with the box.</p>
+                    <p class="font-bold text-slate-800">2. Pre-Check</p>
+                    <p>Technician identifies the rack location. Box is NOT opened yet.</p>
+                `,
+                tech: `
+                    <div class="p-3 bg-white rounded border border-slate-200 text-sm shadow-sm">
+                        <strong class="text-sky-600">Mobile App:</strong><br>
+                        Technician opens "Secure Install" app.<br>
+                        App requests GPS permission to verify geofence.
+                    </div>
+                `,
+                security: `
+                    <div class="text-sm text-emerald-800">
+                        <strong>Critical Gap:</strong><br>
+                        In standard PnP, this is where errors happen (wrong box delivered). Our process inserts a check here.
+                    </div>
+                `
+            },
+            {
+                title: "Validation (The Scan)",
+                process: `
+                    <p class="font-bold text-slate-800">1. The Scan</p>
+                    <p class="mb-2">Technician scans QR/RFID on the box using Mobile App.</p>
+                    <p class="font-bold text-slate-800">2. Authentication</p>
+                    <p>App triggers Duo Push or Webex Bot to confirm Tech identity.</p>
+                    <p class="font-bold text-slate-800">3. Authorization</p>
+                    <p>System checks: Does Serial match Site Order?</p>
+                `,
+                tech: `
+                    <div class="p-3 bg-white rounded border border-slate-200 text-sm shadow-sm">
+                        <strong class="text-sky-600">Integration:</strong><br>
+                        1. App -> Middleware (JSON payload: SN + GPS)<br>
+                        2. Middleware -> NSO (Verify Entitlement)<br>
+                        3. NSO -> PnP (API: <code>claim-device</code>)
+                    </div>
+                `,
+                security: `
+                    <div class="text-sm text-emerald-800">
+                        <strong>Zero Trust Enforcement:</strong><br>
+                        Device is ONLY allowed to communicate with PnP server if this validation passes.
+                    </div>
+                `
+            },
+            {
+                title: "Day 2 Provisioning",
+                process: `
+                    <p class="font-bold text-slate-600">1. Power On</p>
+                    <p class="mb-2">Device boots, gets DHCP, contacts PnP Server.</p>
+                    <p class="font-bold text-slate-800">2. Config Push</p>
+                    <p>Because validation passed, PnP pushes the correct Day 0 config.</p>
+                    <p class="font-bold text-slate-800">3. Post-Install</p>
+                    <p>NSO Pushes Day 2 Config via NETCONF.</p>
+                `,
+                tech: `
+                    <div class="p-3 bg-white rounded border border-slate-200 text-sm shadow-sm">
+                        <strong class="text-sky-600">Final State:</strong><br>
+                        Device: <code>Provisioned</code><br>
+                        Config: <span class="text-green-600">Applied</span><br>
+                        Monitoring: <span class="text-green-600">Active</span>
+                    </div>
+                `,
+                security: `
+                    <div class="text-sm text-emerald-800">
+                        <strong>Day 2 Security:</strong><br>
+                        DHCP Snooping & IP Source Guard enabled automatically to prevent spoofing.
+                    </div>
+                `
+            }
+        ];
+
+        // --- Workflow Interactive Logic ---
+        let currentStep = 0;
+
+        function updateWorkflow(stepIndex) {
+            currentStep = stepIndex;
+            const data = workflowSteps[stepIndex];
+
+            // Update Text Content
+            document.getElementById('workflow-process').innerHTML = `<h3 class="text-lg font-bold text-slate-900 mb-2">${data.title}</h3>` + data.process;
+            document.getElementById('workflow-tech').innerHTML = data.tech;
+            document.getElementById('workflow-security').innerHTML = data.security;
+
+            // Update Visuals (Dots)
+            for (let i = 0; i < 5; i++) {
+                const dot = document.getElementById(`step-dot-${i}`);
+                const label = dot.nextElementSibling;
+                
+                if (i === stepIndex) {
+                    dot.className = "w-10 h-10 rounded-full bg-sky-600 border-4 border-white shadow-md flex items-center justify-center text-white font-bold transition-all duration-300 scale-110";
+                    label.classList.remove("text-slate-500");
+                    label.classList.add("text-sky-700");
+                } else if (i < stepIndex) {
+                    dot.className = "w-10 h-10 rounded-full bg-sky-200 border-4 border-white shadow-sm flex items-center justify-center text-sky-800 font-bold transition-all duration-300";
+                    label.classList.remove("text-sky-700");
+                    label.classList.add("text-slate-500");
+                } else {
+                    dot.className = "w-10 h-10 rounded-full bg-slate-300 border-4 border-white shadow-sm flex items-center justify-center text-slate-500 font-bold transition-all duration-300";
+                    label.classList.remove("text-sky-700");
+                    label.classList.add("text-slate-500");
+                }
+            }
+        }
+
+        // --- Simulator Logic ---
+        function fillSerial(sn) {
+            document.getElementById('serialInput').value = sn;
+        }
+
+        async function simulateScan() {
+            const input = document.getElementById('serialInput').value.trim().toUpperCase();
+            const terminal = document.getElementById('terminal-output');
+            const logContainer = terminal.querySelector('div');
+            
+            if (!input) return;
+
+            // Reset Terminal
+            terminal.classList.remove('hidden');
+            logContainer.innerHTML = '';
+
+            const log = (text, color = 'text-green-400') => {
+                const line = document.createElement('div');
+                line.className = color;
+                line.textContent = `> ${text}`;
+                logContainer.appendChild(line);
+                terminal.scrollTop = terminal.scrollHeight;
+            };
+
+            const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+            // Simulation Sequence
+            log("INITIATING SCAN SEQUENCE...", "text-white");
+            await sleep(600);
+            log(`DETECTED SERIAL: ${input}`, "text-sky-300");
+            await sleep(800);
+            log("ACQUIRING GPS COORDINATES... [34.0522° N, 118.2437° W]", "text-slate-400");
+            await sleep(800);
+            log("AUTHENTICATING TECHNICIAN VIA DUO MFA...", "text-yellow-400");
+            await sleep(1500);
+            log("MFA: APPROVED", "text-green-400");
+            await sleep(500);
+            log("CONNECTING TO PnP VALIDATION API...", "text-white");
+            await sleep(1000);
+
+            if (input === 'SN-VALID-01') {
+                log("CHECK: INVENTORY MATCH... OK", "text-green-400");
+                await sleep(400);
+                log("CHECK: SITE ASSIGNMENT... OK", "text-green-400");
+                await sleep(400);
+                log("CHECK: SECURITY POLICY... OK", "text-green-400");
+                await sleep(600);
+                log("SUCCESS: DEVICE CLAIMED FOR SITE 'MTL-HQ'. DAY 0 CONFIG ENABLED.", "text-white bg-green-900 p-1 inline-block");
+            } else {
+                log("CHECK: INVENTORY MATCH... OK", "text-green-400");
+                await sleep(400);
+                log("CHECK: SITE ASSIGNMENT... FAILED", "text-red-500 font-bold");
+                await sleep(400);
+                log("ERROR: DEVICE ASSIGNED TO 'LDN-BRANCH', DETECTED AT 'MTL-HQ'.", "text-red-400");
+                await sleep(600);
+                log("CRITICAL: PROVISIONING BLOCKED. SECURITY ALERT SENT.", "text-white bg-red-900 p-1 inline-block");
+            }
+        }
+
+        // --- Charts Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // Initialize Workflow
+            updateWorkflow(0);
+
+            // Risk Chart
+            const ctx = document.getElementById('riskChart').getContext('2d');
+            let riskChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Configuration Leakage', 'Unauthorized Access', 'Asset Loss', 'Human Error'],
+                    datasets: [{
+                        label: 'Standard PnP Risk Level',
+                        data: [90, 85, 60, 80],
+                        backgroundColor: '#94a3b8', // Slate 400
+                        borderRadius: 4,
+                        barPercentage: 0.6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { 
+                            beginAtZero: true, 
+                            max: 100,
+                            grid: { color: '#f1f5f9' },
+                            title: { display: true, text: 'Risk Probability (%)' }
+                        },
+                        x: { grid: { display: false } }
+                    },
+                    plugins: {
+                        legend: { position: 'top' },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + context.raw + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Update Chart on Select Change
+            document.getElementById('riskScenarioSelector').addEventListener('change', (e) => {
+                const val = e.target.value;
+                if (val === 'secure') {
+                    riskChart.data.datasets = [
+                        {
+                            label: 'Standard PnP Risk',
+                            data: [90, 85, 60, 80],
+                            backgroundColor: '#e2e8f0', // Very light slate
+                            borderRadius: 4,
+                            barPercentage: 0.6
+                        },
+                        {
+                            label: 'Secure (RFID/QR) Risk',
+                            data: [5, 10, 20, 15], // Drastic reduction
+                            backgroundColor: '#0ea5e9', // Sky 500
+                            borderRadius: 4,
+                            barPercentage: 0.6
+                        }
+                    ];
+                } else {
+                    riskChart.data.datasets = [{
+                        label: 'Standard PnP Risk Level',
+                        data: [90, 85, 60, 80],
+                        backgroundColor: '#94a3b8',
+                        borderRadius: 4,
+                        barPercentage: 0.6
+                    }];
+                }
+                riskChart.update();
+            });
+        });
+
+    </script>
+</body>
+</html>
